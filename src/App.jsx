@@ -4940,7 +4940,7 @@ function CheckoutView() {
     pulse.otpRequested(cleanPhone, 'firebase');
     const generated = generateOtp(formData.customerPhone);
     setActiveGeneratedOtp(generated.otp);
-    setOtpInput(generated.otp); // Pre-fill generated OTP for instant local testing
+    setOtpInput('');
     setOtpError('');
     setOtpResendTimer(60);
     setShowOtpModal(true);
@@ -5957,21 +5957,9 @@ function CheckoutView() {
 
                 {/* Code Input */}
                 <div className="space-y-1 pt-1">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-bold">
-                      Enter 6-Digit Code
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpInput(activeGeneratedOtp || '123456');
-                        setOtpError('');
-                      }}
-                      className="text-[10px] font-mono text-[#b99762] dark:text-[#e6ca97] hover:underline font-bold"
-                    >
-                      Autofill Code ({activeGeneratedOtp || '123456'})
-                    </button>
-                  </div>
+                  <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-bold">
+                    Enter 6-Digit Code
+                  </label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -5983,11 +5971,6 @@ function CheckoutView() {
                     placeholder="• • • • • •"
                     className="w-full h-12 text-center bg-[var(--bg-primary)] border border-[var(--border-strong)] focus:border-[#b99762] text-xl font-mono tracking-[0.4em] font-bold text-[var(--text-primary)] outline-none"
                   />
-                  <div className="flex items-center justify-between text-[10px] pt-0.5">
-                    <span className="text-emerald-700 dark:text-emerald-300 font-mono">
-                      ✦ Dev / Test Code: <strong>{activeGeneratedOtp || '123456'}</strong>
-                    </span>
-                  </div>
                   {otpError && (
                     <p className="text-rose-600 dark:text-rose-400 text-[10px] font-mono mt-1">
                       {otpError}
@@ -6642,17 +6625,6 @@ function OrdersView() {
                   <label className="block uppercase tracking-wider text-[10px] text-[var(--text-muted)] font-bold">
                     6-Digit Verification Code (OTP)
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const code = generatedOtp || '123456';
-                      setLoginOtp(code);
-                      setLoginError('');
-                    }}
-                    className="text-[10px] font-mono text-[#b99762] dark:text-[#e6ca97] hover:underline font-bold"
-                  >
-                    Autofill Code ({generatedOtp || '123456'})
-                  </button>
                 </div>
                 <input
                   type="text"
@@ -6668,12 +6640,9 @@ function OrdersView() {
                   placeholder="• • • • • •"
                   className="w-full h-11 px-3.5 bg-[var(--bg-primary)] border border-[var(--border-strong)] text-center text-lg font-mono tracking-[0.4em] text-[var(--text-primary)] font-bold outline-none focus:border-[#b99762]"
                 />
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="text-emerald-700 dark:text-emerald-300 font-mono">
-                    ✦ Dev / Test Code: <strong>{generatedOtp || '123456'}</strong>
-                  </span>
-                  <span className="text-[var(--text-muted)]">Valid 10 mins</span>
-                </div>
+                <p className="text-[10px] text-emerald-700 dark:text-emerald-300">
+                  ✦ Verification code dispatched to +91 {loginPhone}.
+                </p>
               </div>
             )}
 
@@ -6719,7 +6688,6 @@ function OrdersView() {
                     }
                     const res = generateOtp(clean);
                     setGeneratedOtp(res.otp);
-                    setLoginOtp(res.otp); // Pre-fill for instant local testing
                     setOtpSent(true);
                     setLoginGatewayLog({
                       success: false,
@@ -11388,7 +11356,6 @@ function PatronAuthModal() {
     pulse.otpRequested(clean, 'firebase');
     const res = generateOtp(clean);
     setGeneratedOtp(res.otp);
-    setOtp(res.otp); // Pre-fill generated OTP for instant local testing
     setOtpSent(true);
     setResendTimer(60);
     setError('');
@@ -11557,17 +11524,6 @@ function PatronAuthModal() {
                 <label className="block uppercase tracking-wider text-[10px] text-[var(--text-muted)] font-bold">
                   6-Digit OTP Code
                 </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const code = generatedOtp || '123456';
-                    setOtp(code);
-                    setError('');
-                  }}
-                  className="text-[10px] font-mono text-[#b99762] dark:text-[#e6ca97] hover:underline font-bold"
-                >
-                  Autofill Code ({generatedOtp || '123456'})
-                </button>
               </div>
               <input
                 type="text"
@@ -11582,9 +11538,8 @@ function PatronAuthModal() {
               />
               <div className="flex items-center justify-between text-[10px]">
                 <span className="text-emerald-700 dark:text-emerald-300">
-                  ✦ Dev / Test Code: <strong>{generatedOtp || '123456'}</strong>
+                  ✦ Verification code is valid for 10 minutes.
                 </span>
-                <span className="text-[var(--text-muted)]">Valid 10 mins</span>
               </div>
             </div>
           )}
