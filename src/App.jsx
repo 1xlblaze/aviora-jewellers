@@ -102,6 +102,8 @@ import {
   fetchBookkeepingLedgerFromDb,
   exportBookkeepingLedgerAsCsv,
   exportBookkeepingLedgerAsJson,
+  persistExitFeedbackToDb,
+  fetchExitFeedbackFromDb,
 } from '../lib/supabase';
 import {
   generateOtp,
@@ -7293,12 +7295,15 @@ function AdminView() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    try {
-      const stored = localStorage.getItem('silverchapter_patron_feedbacks');
-      if (stored) {
-        setFeedbackList(JSON.parse(stored));
+    let active = true;
+    fetchExitFeedbackFromDb().then((list) => {
+      if (active && Array.isArray(list)) {
+        setFeedbackList(list);
       }
-    } catch {}
+    });
+    return () => {
+      active = false;
+    };
   }, [activeTab]);
   const [searchCatalog, setSearchCatalog] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
@@ -11725,26 +11730,24 @@ function ExitIntentFeedbackModal() {
     e?.preventDefault();
     if (!selectedReason) return;
 
-    // Save to local feedback store for admin dashboard review
-    try {
-      const stored = localStorage.getItem('silverchapter_patron_feedbacks');
-      const list = stored ? JSON.parse(stored) : [];
-      const newEntry = {
-        id: `fb_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        reason: selectedReason,
-        notes: additionalNote.trim(),
-        cartItemCount: cart.reduce((s, i) => s + i.quantity, 0),
-        cartTotal,
-      };
-      localStorage.setItem('silverchapter_patron_feedbacks', JSON.stringify([newEntry, ...list]));
-    } catch {}
+    const newEntry = {
+      id: `fb_${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      reason: selectedReason,
+      notes: additionalNote.trim(),
+      cartItemCount: cart.reduce((s, i) => s + i.quantity, 0),
+      cartTotal,
+      pageUrl: typeof window !== 'undefined' ? window.location.pathname : '',
+    };
+
+    // Persist to Supabase DB + localStorage fallback
+    persistExitFeedbackToDb(newEntry);
 
     // Dispatch pulse event to PostHog
     pulse.exitFeedbackSubmitted(
       selectedReason,
       additionalNote,
-      cart.reduce((s, i) => s + i.quantity, 0),
+      newEntry.cartItemCount,
       cartTotal
     );
 
