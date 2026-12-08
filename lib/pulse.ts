@@ -253,6 +253,61 @@ export const pulse = {
         feedback_notes: notes || '',
         cart_item_count: cartItemCount || 0,
         cart_total: cartTotal || 0,
+        page_url: typeof window !== 'undefined' ? window.location.pathname : '',
+      });
+    } catch {}
+  },
+
+  /**
+   * Track Right-Edge Review Submit Button interactions
+   */
+  reviewButtonOpened() {
+    try {
+      posthog.capture('review_submit_button_clicked', {
+        page_url: typeof window !== 'undefined' ? window.location.pathname : '',
+      });
+    } catch {}
+  },
+
+  reviewButtonDismissed() {
+    try {
+      posthog.capture('review_submit_button_dismissed', {
+        page_url: typeof window !== 'undefined' ? window.location.pathname : '',
+      });
+    } catch {}
+  },
+
+  /**
+   * Track Site-Load Catalogue & Offers Registration Popup
+   */
+  cataloguePopupViewed() {
+    try {
+      posthog.capture('catalogue_popup_viewed', {
+        page_url: typeof window !== 'undefined' ? window.location.pathname : '',
+      });
+    } catch {}
+  },
+
+  cataloguePopupDismissed() {
+    try {
+      posthog.capture('catalogue_popup_dismissed', {
+        page_url: typeof window !== 'undefined' ? window.location.pathname : '',
+      });
+    } catch {}
+  },
+
+  catalogueRegistered(data: { fullName: string; email: string; phone: string; jewelleryCategory: string; source?: string }) {
+    try {
+      posthog.identify(data.email, {
+        name: data.fullName,
+        email: data.email,
+        phone: data.phone,
+        preferred_category: data.jewelleryCategory,
+      });
+      posthog.capture('patron_catalogue_registered', {
+        jewellery_category: data.jewelleryCategory,
+        source: data.source || 'site_load_popup',
+        page_url: typeof window !== 'undefined' ? window.location.pathname : '',
       });
     } catch {}
   },

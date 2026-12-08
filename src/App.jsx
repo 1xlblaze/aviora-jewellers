@@ -11782,6 +11782,14 @@ function PatronAuthModal() {
 function ExitIntentFeedbackModal() {
   const { cart, cartTotal, showToast, currentView } = useContext(AppContext);
   const [isOpen, setIsOpen] = useState(false);
+  const [isButtonDismissed, setIsButtonDismissed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return sessionStorage.getItem('silverchapter_review_tab_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [selectedReason, setSelectedReason] = useState('');
   const [additionalNote, setAdditionalNote] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -11799,6 +11807,16 @@ function ExitIntentFeedbackModal() {
     setSelectedReason('');
     setAdditionalNote('');
     setIsOpen(true);
+    pulse.reviewButtonOpened();
+  };
+
+  const handleDismissButton = (e) => {
+    e.stopPropagation();
+    setIsButtonDismissed(true);
+    try {
+      sessionStorage.setItem('silverchapter_review_tab_dismissed', '1');
+    } catch {}
+    pulse.reviewButtonDismissed();
   };
 
   const handleSubmit = (e) => {
@@ -11839,20 +11857,31 @@ function ExitIntentFeedbackModal() {
 
   return (
     <>
-      {/* Persistent Right-Edge Review & Feedback Trigger Button */}
-      {!isOpen && currentView !== 'admin' && (
-        <button
-          type="button"
-          onClick={handleOpen}
-          aria-label="Submit Review & Feedback"
-          className="fixed right-0 top-1/2 -translate-y-1/2 z-[95] flex items-center gap-2 px-2.5 py-3.5 bg-[#14171a] hover:bg-[#22272e] dark:bg-[#e6ca97] dark:hover:bg-[#d9b87c] text-white dark:text-[#242321] border border-r-0 border-[#b99762]/50 shadow-xl transition-all cursor-pointer rounded-l-md group"
-          style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}
-        >
-          <MessageSquare className="w-3.5 h-3.5 rotate-90 text-[#e6ca97] dark:text-[#242321] shrink-0" />
-          <span className="text-[10px] font-sans font-bold uppercase tracking-[0.18em]">
-            Review Submit
-          </span>
-        </button>
+      {/* Persistent Right-Edge Review & Feedback Trigger Button with Close */}
+      {!isOpen && !isButtonDismissed && currentView !== 'admin' && (
+        <div className="fixed right-0 top-1/2 -translate-y-1/2 z-[95] flex flex-col items-end">
+          <button
+            type="button"
+            onClick={handleDismissButton}
+            aria-label="Close Review Submit button"
+            title="Hide Review button"
+            className="w-6 h-6 -mb-1 mr-0.5 rounded-full bg-[#14171a] dark:bg-[#242321] text-[#e6ca97] border border-[#b99762]/60 shadow-md flex items-center justify-center hover:scale-110 transition-transform cursor-pointer z-10"
+          >
+            <X className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            onClick={handleOpen}
+            aria-label="Submit Review & Feedback"
+            className="flex items-center gap-2 px-2.5 py-3.5 bg-[#14171a] hover:bg-[#22272e] dark:bg-[#e6ca97] dark:hover:bg-[#d9b87c] text-white dark:text-[#242321] border border-r-0 border-[#b99762]/50 shadow-xl transition-all cursor-pointer rounded-l-md group"
+            style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}
+          >
+            <MessageSquare className="w-3.5 h-3.5 rotate-90 text-[#e6ca97] dark:text-[#242321] shrink-0" />
+            <span className="text-[10px] font-sans font-bold uppercase tracking-[0.18em]">
+              Review Submit
+            </span>
+          </button>
+        </div>
       )}
 
       {isOpen && (
@@ -12008,6 +12037,7 @@ function PatronCataloguePopup() {
 
     const timer = setTimeout(() => {
       setIsOpen(true);
+      pulse.cataloguePopupViewed();
     }, 1000);
 
     return () => clearTimeout(timer);
@@ -12018,6 +12048,7 @@ function PatronCataloguePopup() {
     try {
       localStorage.setItem('silverchapter_catalogue_popup_dismissed', Date.now().toString());
     } catch {}
+    pulse.cataloguePopupDismissed();
   };
 
   const handleSubmit = async (e) => {
@@ -12063,14 +12094,11 @@ function PatronCataloguePopup() {
         localStorage.setItem('silverchapter_catalogue_registered', '1');
       } catch {}
 
-      pulse.identify(entry.email, {
-        name: entry.fullName,
+      pulse.catalogueRegistered({
+        fullName: entry.fullName,
         email: entry.email,
         phone: entry.phone,
-        preferred_category: entry.jewelleryCategory,
-      });
-      pulse.custom('patron_catalogue_registered', {
-        jewellery_category: entry.jewelleryCategory,
+        jewelleryCategory: entry.jewelleryCategory,
         source: entry.source,
       });
 
@@ -12078,7 +12106,7 @@ function PatronCataloguePopup() {
       showToast('✦ Registered! Exclusive offers & our latest catalogue are on the way.');
       setTimeout(() => {
         setIsOpen(false);
-      }, 2200);
+      }, 2400);
     } catch {
       setFormError('Something went wrong. Please try again.');
     } finally {
@@ -12090,144 +12118,221 @@ function PatronCataloguePopup() {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[115] flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[115] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={handleClose}
-          className="fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity"
+          className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
         />
 
-        {/* Modal Card */}
+        {/* Luxury Editorial Split Modal */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 16 }}
+          initial={{ opacity: 0, scale: 0.94, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          className="relative max-w-md w-full bg-[var(--bg-card)] border border-[var(--border-strong)] p-6 sm:p-8 shadow-2xl z-10 overflow-hidden"
+          exit={{ opacity: 0, scale: 0.94, y: 20 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="relative max-w-2xl w-full bg-[var(--bg-card)] border border-[#b99762]/50 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.65)] z-10 overflow-hidden my-auto"
         >
+          {/* Top Gold Hairline Accent */}
+          <div className="h-1 w-full bg-gradient-to-r from-[#8d6e3f] via-[#e6ca97] to-[#8d6e3f]" />
+
+          {/* Close Button */}
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close registration popup"
-            className="absolute top-4 right-4 p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            className="absolute top-3.5 right-3.5 p-2 rounded-full bg-black/20 hover:bg-black/40 md:bg-transparent md:hover:bg-[var(--bg-secondary)] text-white md:text-[var(--text-muted)] md:hover:text-[var(--text-primary)] transition-colors cursor-pointer z-20"
           >
             <X className="w-4 h-4" />
           </button>
 
           {!isRegistered ? (
-            <div className="space-y-5">
-              <div className="space-y-1.5 text-center sm:text-left">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[9.5px] font-mono uppercase bg-[#14171a]/10 dark:bg-[#e6ca97]/15 text-[#14171a] dark:text-[#e6ca97] border border-[#14171a]/20 dark:border-[#e6ca97]/30 font-bold">
-                  <Sparkles className="w-3 h-3" />
-                  <span>Private Atelier Circle</span>
+            <div className="grid grid-cols-1 md:grid-cols-12">
+              {/* Left Editorial Showcase (Desktop) & Top Banner (Mobile) */}
+              <div className="relative md:col-span-5 min-h-[150px] md:min-h-[480px] bg-[#14171a] overflow-hidden flex flex-col justify-end p-5 sm:p-6 text-white">
+                <img
+                  src="/products/IMG-20260913-WA0089.jpg"
+                  alt="A Silver Chapter Fine 925 Silver Jewellery"
+                  className="absolute inset-0 w-full h-full object-cover opacity-75 scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0c0e10] via-[#0c0e10]/65 to-transparent" />
+
+                <div className="relative z-10 space-y-3">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#e6ca97]/20 border border-[#e6ca97]/50 backdrop-blur-xs text-[#e6ca97] text-[9px] font-mono uppercase tracking-[0.2em] font-bold">
+                    <Sparkles className="w-3 h-3" />
+                    <span>VIP Patron Privilege</span>
+                  </div>
+                  <h3 className="font-serif text-xl sm:text-2xl leading-snug text-white font-normal">
+                    Unlock Private Offers &amp; Our 2026 Catalogue
+                  </h3>
+                  <ul className="hidden md:space-y-2 md:block pt-1 text-[11px] font-sans text-white/85">
+                    <li className="flex items-center gap-2">
+                      <Gem className="w-3.5 h-3.5 text-[#e6ca97] shrink-0" />
+                      <span>Early access to limited 925 Silver drops</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <Tag className="w-3.5 h-3.5 text-[#e6ca97] shrink-0" />
+                      <span>Exclusive member-only festive &amp; birthday offers</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#e6ca97] shrink-0" />
+                      <span>BIS Hallmarked 925 Silver &amp; 14K Vermeil</span>
+                    </li>
+                  </ul>
                 </div>
-                <h3 className="font-serif text-2xl text-[var(--text-primary)] font-normal">
-                  Unlock Our Curated Catalogue &amp; Offers
-                </h3>
-                <p className="text-xs font-sans text-[var(--text-secondary)] leading-relaxed">
-                  Register for private previews, bespoke 925 silver releases, and exclusive patron privileges tailored to your style.
-                </p>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
-                <div>
-                  <label htmlFor="patron-reg-name" className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                    Full Name
-                  </label>
-                  <input
-                    id="patron-reg-name"
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Ananya Sharma"
-                    className="w-full px-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762]"
-                  />
+              {/* Right Form Panel */}
+              <div className="md:col-span-7 p-5 sm:p-7 space-y-4">
+                <div className="space-y-1 pr-6">
+                  <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#b99762] font-bold">
+                    A Silver Chapter • Private Circle
+                  </p>
+                  <h4 className="font-serif text-xl sm:text-2xl text-[var(--text-primary)] font-normal">
+                    Curated For Your Style
+                  </h4>
+                  <p className="text-[11.5px] font-sans text-[var(--text-secondary)] leading-relaxed">
+                    Share your preferences to receive bespoke lookbooks and private invitations.
+                  </p>
                 </div>
 
-                <div>
-                  <label htmlFor="patron-reg-email" className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                    Email Address
-                  </label>
-                  <input
-                    id="patron-reg-email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full px-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762]"
-                  />
-                </div>
+                <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+                  {/* Full Name */}
+                  <div>
+                    <label htmlFor="patron-reg-name" className="block text-[9.5px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                      Full Name
+                    </label>
+                    <div className="relative">
+                      <User className="w-3.5 h-3.5 text-[#b99762] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="patron-reg-name"
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Ananya Sharma"
+                        className="w-full pl-9 pr-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762] transition-colors"
+                      />
+                    </div>
+                  </div>
 
-                <div>
-                  <label htmlFor="patron-reg-phone" className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    id="patron-reg-phone"
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. 9876543210"
-                    className="w-full px-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762]"
-                  />
-                </div>
+                  {/* Email & Phone Row */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="patron-reg-email" className="block text-[9.5px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                        Email Address
+                      </label>
+                      <div className="relative">
+                        <Mail className="w-3.5 h-3.5 text-[#b99762] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="patron-reg-email"
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          className="w-full pl-9 pr-3 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762] transition-colors"
+                        />
+                      </div>
+                    </div>
 
-                <div>
-                  <label htmlFor="patron-reg-category" className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
-                    Jewellery Category
-                  </label>
-                  <select
-                    id="patron-reg-category"
-                    value={jewelleryCategory}
-                    onChange={(e) => setJewelleryCategory(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762] cursor-pointer"
-                  >
-                    {categoryOptions.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <div>
+                      <label htmlFor="patron-reg-phone" className="block text-[9.5px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                        Phone Number
+                      </label>
+                      <div className="relative">
+                        <Phone className="w-3.5 h-3.5 text-[#b99762] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="patron-reg-phone"
+                          type="tel"
+                          required
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="9876543210"
+                          className="w-full pl-9 pr-3 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762] transition-colors"
+                        />
+                      </div>
+                    </div>
+                  </div>
 
-                {formError && (
-                  <p className="text-[11px] font-sans text-rose-500 font-medium">{formError}</p>
-                )}
+                  {/* Interactive Jewellery Category Chips */}
+                  <div>
+                    <span className="block text-[9.5px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+                      Preferred Jewellery Category
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {categoryOptions.map((cat) => {
+                        const active = jewelleryCategory === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setJewelleryCategory(cat)}
+                            className={`px-2.5 py-1.5 text-[10.5px] font-sans font-medium border transition-all cursor-pointer flex items-center gap-1 ${
+                              active
+                                ? 'border-[#b99762] bg-[#14171a] dark:bg-[#e6ca97] text-white dark:text-[#242321] font-bold shadow-xs'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:border-[#b99762]/60'
+                            }`}
+                          >
+                            {active && <Check className="w-2.5 h-2.5 shrink-0" />}
+                            <span>{cat}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                <div className="flex items-center justify-between gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={handleClose}
-                    className="text-xs font-sans text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                  >
-                    Maybe later
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="px-6 py-2.5 bg-[#14171a] hover:bg-[#22272e] dark:bg-[#e6ca97] dark:hover:bg-[#d9b87c] text-white dark:text-[#242321] text-xs font-sans font-bold uppercase tracking-wider transition-all disabled:opacity-50 cursor-pointer"
-                  >
-                    {isSubmitting ? 'Registering...' : 'Register Now'}
-                  </button>
-                </div>
-              </form>
+                  {formError && (
+                    <p className="text-[11px] font-sans text-rose-500 font-medium">{formError}</p>
+                  )}
+
+                  <div className="pt-1 space-y-2.5">
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="w-full py-3 px-6 bg-gradient-to-r from-[#14171a] via-[#22272e] to-[#14171a] dark:from-[#d9b87c] dark:via-[#e6ca97] dark:to-[#d9b87c] hover:opacity-95 text-white dark:text-[#242321] text-xs font-sans font-bold uppercase tracking-[0.18em] transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 shadow-lg"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#e6ca97] dark:text-[#242321]" />
+                      <span>{isSubmitting ? 'Registering...' : 'Register Now'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+
+                    <div className="flex items-center justify-between text-[10px] font-sans text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1">
+                        <Lock className="w-2.5 h-2.5 text-[#b99762]" />
+                        Private &amp; spam-free
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleClose}
+                        className="hover:text-[var(--text-primary)] underline-offset-2 hover:underline transition-colors cursor-pointer"
+                      >
+                        No thanks, continue browsing
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
             </div>
           ) : (
-            <div className="py-8 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-center justify-center mx-auto">
-                <Check className="w-6 h-6" />
+            <div className="py-12 px-6 text-center space-y-4">
+              <div className="w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-center justify-center mx-auto shadow-sm">
+                <Check className="w-7 h-7" />
               </div>
-              <h4 className="font-serif text-xl text-[var(--text-primary)]">
-                Welcome to A Silver Chapter
-              </h4>
-              <p className="text-xs font-sans text-[var(--text-secondary)] max-w-sm mx-auto leading-relaxed">
-                You are registered for our <span className="font-semibold text-[var(--text-primary)]">{jewelleryCategory}</span> catalogue and exclusive patron offers.
-              </p>
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#b99762] font-bold">
+                  Membership Confirmed
+                </p>
+                <h4 className="font-serif text-2xl text-[var(--text-primary)]">
+                  Welcome to A Silver Chapter
+                </h4>
+                <p className="text-xs font-sans text-[var(--text-secondary)] max-w-sm mx-auto leading-relaxed">
+                  You are registered for our <span className="font-semibold text-[var(--text-primary)]">{jewelleryCategory}</span> catalogue and exclusive patron offers.
+                </p>
+              </div>
             </div>
           )}
         </motion.div>
