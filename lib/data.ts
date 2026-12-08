@@ -116,8 +116,8 @@ export const STORE_CONFIG = {
   brand: {
     name: 'A SILVER CHAPTER',
     tagline: 'TIMELESS ELEGANCE IN EVERY CHAPTER',
-    instagram: '@asilverchapter',
-    instagramUrl: 'https://www.instagram.com/asilverchapter/',
+    instagram: '@a_silver_chapter',
+    instagramUrl: 'https://www.instagram.com/a_silver_chapter/',
     email: 'asilverchaptersupport@gmail.com',
     whatsapp: '+91 8796841184',
     hours: 'Monday – Saturday, 10:00 AM – 7:00 PM (IST)',
@@ -405,7 +405,7 @@ export const BRAND_POLICIES = [
     sections: [
       {
         heading: 'Customer Support',
-        text: 'Brand: A SILVER CHAPTER\nInstagram: @asilverchapter\nEmail: asilverchaptersupport@gmail.com\nWhatsApp: +91 8796841184\nSupport Hours: Monday – Saturday, 10:00 AM – 7:00 PM (IST)',
+        text: 'Brand: A SILVER CHAPTER\nInstagram: @a_silver_chapter\nEmail: asilverchaptersupport@gmail.com\nWhatsApp: +91 8796841184\nSupport Hours: Monday – Saturday, 10:00 AM – 7:00 PM (IST)',
       },
       {
         heading: 'Grievance Redressal',
