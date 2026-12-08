@@ -824,3 +824,190 @@ export function exportBookkeepingLedgerAsJson(orders: any[] = [], ledger: any[] 
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+// ==========================================
+// 7. PATRON EXIT-INTENT & DROP-OFF FEEDBACK
+// ==========================================
+
+export interface ExitFeedbackRecord {
+  id: string;
+  timestamp: string;
+  reason: string;
+  notes: string;
+  cartItemCount: number;
+  cartTotal: number;
+  pageUrl?: string;
+}
+
+/**
+ * Persist patron exit-intent feedback to Supabase (`aviora_exit_feedback`)
+ * with resilient localStorage backup.
+ */
+export async function persistExitFeedbackToDb(entry: ExitFeedbackRecord): Promise<boolean> {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const stored = localStorage.getItem('silverchapter_patron_feedbacks');
+      const list: ExitFeedbackRecord[] = stored ? JSON.parse(stored) : [];
+      localStorage.setItem('silverchapter_patron_feedbacks', JSON.stringify([entry, ...list].slice(0, 500)));
+    } catch {}
+  }
+
+  try {
+    const { error } = await supabase.from('aviora_exit_feedback').insert([
+      {
+        feedback_id: entry.id,
+        reason: entry.reason,
+        notes: entry.notes || '',
+        cart_item_count: Number(entry.cartItemCount) || 0,
+        cart_total: Number(entry.cartTotal) || 0,
+        page_url: entry.pageUrl || (typeof window !== 'undefined' ? window.location.pathname : ''),
+        created_at: entry.timestamp,
+      },
+    ]);
+    if (error) {
+      console.warn('Supabase persistExitFeedbackToDb warning:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('Supabase persistExitFeedbackToDb error:', err);
+    return false;
+  }
+}
+
+/**
+ * Fetch all patron exit-intent feedback from Supabase (merged with localStorage fallback)
+ */
+export async function fetchExitFeedbackFromDb(): Promise<ExitFeedbackRecord[]> {
+  let localList: ExitFeedbackRecord[] = [];
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const stored = localStorage.getItem('silverchapter_patron_feedbacks');
+      if (stored) localList = JSON.parse(stored);
+    } catch {}
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('aviora_exit_feedback')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(500);
+
+    if (!error && Array.isArray(data)) {
+      const remoteList: ExitFeedbackRecord[] = data.map((row: any) => ({
+        id: row.feedback_id || String(row.id),
+        timestamp: row.created_at,
+        reason: row.reason,
+        notes: row.notes || '',
+        cartItemCount: Number(row.cart_item_count) || 0,
+        cartTotal: Number(row.cart_total) || 0,
+        pageUrl: row.page_url || '',
+      }));
+
+      const seen = new Set(remoteList.map((r) => r.id));
+      const merged = [...remoteList, ...localList.filter((l) => !seen.has(l.id))];
+      merged.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      return merged;
+    }
+  } catch (err) {
+    console.warn('Supabase fetchExitFeedbackFromDb error, using local fallback:', err);
+  }
+
+  return localList;
+}
+
+// ==========================================
+// 8. PATRON CATALOGUE & OFFER REGISTRATIONS
+// ==========================================
+
+export interface PatronRegistrationRecord {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  jewelleryCategory: string;
+  pageUrl?: string;
+  source?: string;
+  timestamp: string;
+}
+
+/**
+ * Persist patron catalogue/offer registration to Supabase (`aviora_patron_registrations`)
+ * with resilient localStorage backup.
+ */
+export async function persistPatronRegistrationToDb(entry: PatronRegistrationRecord): Promise<boolean> {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const stored = localStorage.getItem('silverchapter_patron_registrations');
+      const list: PatronRegistrationRecord[] = stored ? JSON.parse(stored) : [];
+      localStorage.setItem('silverchapter_patron_registrations', JSON.stringify([entry, ...list].slice(0, 500)));
+    } catch {}
+  }
+
+  try {
+    const { error } = await supabase.from('aviora_patron_registrations').insert([
+      {
+        registration_id: entry.id,
+        full_name: entry.fullName.trim(),
+        email: entry.email.trim().toLowerCase(),
+        phone: entry.phone.trim(),
+        jewellery_category: entry.jewelleryCategory,
+        page_url: entry.pageUrl || (typeof window !== 'undefined' ? window.location.pathname : ''),
+        source: entry.source || 'site_load_popup',
+        created_at: entry.timestamp,
+      },
+    ]);
+    if (error) {
+      console.warn('Supabase persistPatronRegistrationToDb warning:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('Supabase persistPatronRegistrationToDb error:', err);
+    return false;
+  }
+}
+
+/**
+ * Fetch all patron catalogue registrations from Supabase (merged with localStorage fallback)
+ */
+export async function fetchPatronRegistrationsFromDb(): Promise<PatronRegistrationRecord[]> {
+  let localList: PatronRegistrationRecord[] = [];
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const stored = localStorage.getItem('silverchapter_patron_registrations');
+      if (stored) localList = JSON.parse(stored);
+    } catch {}
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('aviora_patron_registrations')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(500);
+
+    if (!error && Array.isArray(data)) {
+      const remoteList: PatronRegistrationRecord[] = data.map((row: any) => ({
+        id: row.registration_id || String(row.id),
+        fullName: row.full_name || '',
+        email: row.email || '',
+        phone: row.phone || '',
+        jewelleryCategory: row.jewellery_category || '',
+        pageUrl: row.page_url || '',
+        source: row.source || 'site_load_popup',
+        timestamp: row.created_at,
+      }));
+
+      const seen = new Set(remoteList.map((r) => r.id));
+      const merged = [...remoteList, ...localList.filter((l) => !seen.has(l.id))];
+      merged.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      return merged;
+    }
+  } catch (err) {
+    console.warn('Supabase fetchPatronRegistrationsFromDb error, using local fallback:', err);
+  }
+
+  return localList;
+}

@@ -45,6 +45,10 @@ export function generateOtp(phone: string): { otp: string; expiresAt: number; fo
   };
 }
 
+const isLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
 /**
  * Verify a customer-entered OTP
  */
@@ -52,8 +56,8 @@ export function verifyOtp(phone: string, enteredOtp: string): { success: boolean
   const cleanPhone = phone.replace(/[^\d+]/g, '');
   const record = otpStore.get(cleanPhone);
 
-  // Local development / sandbox test bypass
-  if (enteredOtp.trim() === '123456') {
+  // Local development / sandbox test bypass (strictly localhost only)
+  if (isLocalhost && enteredOtp.trim() === '123456') {
     if (record) otpStore.delete(cleanPhone);
     return { success: true, message: 'Phone verified successfully via local developer sandbox.' };
   }
@@ -192,8 +196,8 @@ export async function verifyCustomerOtp(
 ): Promise<{ success: boolean; message: string }> {
   const code = enteredOtp.trim();
 
-  // Local development / sandbox bypass
-  if (code === '123456') {
+  // Local development / sandbox bypass (strictly localhost only)
+  if (isLocalhost && code === '123456') {
     return { success: true, message: 'Phone verified successfully via developer sandbox.' };
   }
 

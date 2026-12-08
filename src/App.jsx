@@ -102,6 +102,10 @@ import {
   fetchBookkeepingLedgerFromDb,
   exportBookkeepingLedgerAsCsv,
   exportBookkeepingLedgerAsJson,
+  persistExitFeedbackToDb,
+  fetchExitFeedbackFromDb,
+  persistPatronRegistrationToDb,
+  fetchPatronRegistrationsFromDb,
 } from '../lib/supabase';
 import {
   generateOtp,
@@ -1577,13 +1581,13 @@ function Navbar() {
               <Search className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
             </button>
 
-            {/* Instagram Direct Link (@asilverchapter) - Hidden on ultra-narrow screens < 360px */}
+            {/* Instagram Direct Link (@a_silver_chapter) - Hidden on ultra-narrow screens < 360px */}
             <a
               href={STORE_CONFIG.brand.instagramUrl}
               target="_blank"
               rel="noreferrer"
               className="p-1 sm:p-2 text-[var(--text-primary)] hover:text-[#b99762] transition-colors hidden xs:block"
-              title="Follow @asilverchapter on Instagram"
+              title="Follow @a_silver_chapter on Instagram"
               aria-label="Instagram"
             >
               <InstagramIcon className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
@@ -4940,7 +4944,7 @@ function CheckoutView() {
     pulse.otpRequested(cleanPhone, 'firebase');
     const generated = generateOtp(formData.customerPhone);
     setActiveGeneratedOtp(generated.otp);
-    setOtpInput(generated.otp); // Pre-fill generated OTP for instant local testing
+    setOtpInput('');
     setOtpError('');
     setOtpResendTimer(60);
     setShowOtpModal(true);
@@ -5957,21 +5961,9 @@ function CheckoutView() {
 
                 {/* Code Input */}
                 <div className="space-y-1 pt-1">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-bold">
-                      Enter 6-Digit Code
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpInput(activeGeneratedOtp || '123456');
-                        setOtpError('');
-                      }}
-                      className="text-[10px] font-mono text-[#b99762] dark:text-[#e6ca97] hover:underline font-bold"
-                    >
-                      Autofill Code ({activeGeneratedOtp || '123456'})
-                    </button>
-                  </div>
+                  <label className="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-bold">
+                    Enter 6-Digit Code
+                  </label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -5983,11 +5975,6 @@ function CheckoutView() {
                     placeholder="• • • • • •"
                     className="w-full h-12 text-center bg-[var(--bg-primary)] border border-[var(--border-strong)] focus:border-[#b99762] text-xl font-mono tracking-[0.4em] font-bold text-[var(--text-primary)] outline-none"
                   />
-                  <div className="flex items-center justify-between text-[10px] pt-0.5">
-                    <span className="text-emerald-700 dark:text-emerald-300 font-mono">
-                      ✦ Dev / Test Code: <strong>{activeGeneratedOtp || '123456'}</strong>
-                    </span>
-                  </div>
                   {otpError && (
                     <p className="text-rose-600 dark:text-rose-400 text-[10px] font-mono mt-1">
                       {otpError}
@@ -6642,17 +6629,6 @@ function OrdersView() {
                   <label className="block uppercase tracking-wider text-[10px] text-[var(--text-muted)] font-bold">
                     6-Digit Verification Code (OTP)
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const code = generatedOtp || '123456';
-                      setLoginOtp(code);
-                      setLoginError('');
-                    }}
-                    className="text-[10px] font-mono text-[#b99762] dark:text-[#e6ca97] hover:underline font-bold"
-                  >
-                    Autofill Code ({generatedOtp || '123456'})
-                  </button>
                 </div>
                 <input
                   type="text"
@@ -6668,12 +6644,9 @@ function OrdersView() {
                   placeholder="• • • • • •"
                   className="w-full h-11 px-3.5 bg-[var(--bg-primary)] border border-[var(--border-strong)] text-center text-lg font-mono tracking-[0.4em] text-[var(--text-primary)] font-bold outline-none focus:border-[#b99762]"
                 />
-                <div className="flex items-center justify-between text-[10px]">
-                  <span className="text-emerald-700 dark:text-emerald-300 font-mono">
-                    ✦ Dev / Test Code: <strong>{generatedOtp || '123456'}</strong>
-                  </span>
-                  <span className="text-[var(--text-muted)]">Valid 10 mins</span>
-                </div>
+                <p className="text-[10px] text-emerald-700 dark:text-emerald-300">
+                  ✦ Verification code dispatched to +91 {loginPhone}.
+                </p>
               </div>
             )}
 
@@ -6719,7 +6692,6 @@ function OrdersView() {
                     }
                     const res = generateOtp(clean);
                     setGeneratedOtp(res.otp);
-                    setLoginOtp(res.otp); // Pre-fill for instant local testing
                     setOtpSent(true);
                     setLoginGatewayLog({
                       success: false,
@@ -7319,18 +7291,28 @@ function AdminView() {
 
   const [pinCode, setPinCode] = useState('');
   const [pinError, setPinError] = useState('');
-  const [activeTab, setActiveTab] = useState('catalog'); // 'catalog' | 'add' | 'orders' | 'razorpay' | 'phonepe' | 'bookkeeping' | 'feedback'
+  const [activeTab, setActiveTab] = useState('catalog'); // 'catalog' | 'add' | 'orders' | 'razorpay' | 'phonepe' | 'bookkeeping' | 'feedback' | 'leads'
   const [feedbackList, setFeedbackList] = useState([]);
   const [feedbackFilter, setFeedbackFilter] = useState('all');
+  const [patronRegistrations, setPatronRegistrations] = useState([]);
+  const [leadCategoryFilter, setLeadCategoryFilter] = useState('all');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    try {
-      const stored = localStorage.getItem('silverchapter_patron_feedbacks');
-      if (stored) {
-        setFeedbackList(JSON.parse(stored));
+    let active = true;
+    fetchExitFeedbackFromDb().then((list) => {
+      if (active && Array.isArray(list)) {
+        setFeedbackList(list);
       }
-    } catch {}
+    });
+    fetchPatronRegistrationsFromDb().then((leads) => {
+      if (active && Array.isArray(leads)) {
+        setPatronRegistrations(leads);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [activeTab]);
   const [searchCatalog, setSearchCatalog] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
@@ -8140,6 +8122,17 @@ function AdminView() {
           >
             <MessageSquare className="w-4 h-4" />
             <span>Patron Exit Feedback ({feedbackList.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('leads')}
+            className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${
+              activeTab === 'leads'
+                ? 'border-[#14171a] dark:border-[#e6ca97] text-[#14171a] dark:text-[#e6ca97]'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <User className="w-4 h-4" />
+            <span>Catalogue Leads ({patronRegistrations.length})</span>
           </button>
         </div>
 
@@ -10211,6 +10204,124 @@ function AdminView() {
             )}
           </div>
         )}
+
+        {/* ========================================== */}
+        {/* TAB 7: PATRON CATALOGUE & OFFER LEADS */}
+        {/* ========================================== */}
+        {activeTab === 'leads' && (
+          <div className="mt-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="font-serif text-2xl text-[var(--text-primary)] flex items-center gap-2.5">
+                  <User className="w-5 h-5 text-[#b99762]" />
+                  <span>Catalogue & Offer Registrations</span>
+                </h3>
+                <p className="text-xs font-sans text-[var(--text-secondary)] mt-1">
+                  Patrons who registered on site load for targeted offers and jewellery catalogue updates.
+                </p>
+              </div>
+              {patronRegistrations.length > 0 && (
+                <button
+                  onClick={() => {
+                    const csvRows = [
+                      ['ID', 'Timestamp', 'Full Name', 'Email', 'Phone', 'Jewellery Category', 'Source'].join(','),
+                      ...patronRegistrations.map((r) =>
+                        [
+                          r.id,
+                          r.timestamp,
+                          `"${(r.fullName || '').replace(/"/g, '""')}"`,
+                          `"${(r.email || '').replace(/"/g, '""')}"`,
+                          `"${(r.phone || '').replace(/"/g, '""')}"`,
+                          `"${(r.jewelleryCategory || '').replace(/"/g, '""')}"`,
+                          r.source || 'site_load_popup',
+                        ].join(',')
+                      ),
+                    ].join('\n');
+                    const blob = new Blob([csvRows], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.setAttribute('download', `silver_chapter_catalogue_leads_${new Date().toISOString().split('T')[0]}.csv`);
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    showToast('✓ Catalogue leads exported to CSV');
+                  }}
+                  className="px-4 py-2 border border-[var(--border-strong)] bg-[var(--bg-card)] hover:border-[#b99762] text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#b99762]" />
+                  <span>Export Leads (CSV)</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {['all', ...Array.from(new Set(patronRegistrations.map((r) => r.jewelleryCategory).filter(Boolean)))].map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setLeadCategoryFilter(cat)}
+                  className={`px-3 py-1.5 text-[11px] font-sans font-bold border transition-all cursor-pointer ${
+                    leadCategoryFilter === cat
+                      ? 'border-[#14171a] dark:border-[#e6ca97] bg-[#14171a] dark:bg-[#e6ca97] text-white dark:text-[#242321]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  {cat === 'all' ? `All (${patronRegistrations.length})` : cat}
+                </button>
+              ))}
+            </div>
+
+            {patronRegistrations.length === 0 ? (
+              <div className="bg-[var(--bg-card)] border border-[var(--border-subtle)] p-12 text-center space-y-2">
+                <User className="w-8 h-8 text-[var(--text-muted)] mx-auto opacity-50" />
+                <h4 className="font-serif text-lg text-[var(--text-primary)]">No Catalogue Registrations Yet</h4>
+                <p className="text-xs font-sans text-[var(--text-secondary)] max-w-md mx-auto">
+                  When visitors register via the site-load VIP catalogue popup, their contact details and preferred jewellery category will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="bg-[var(--bg-card)] border border-[var(--border-strong)] overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                        <th className="p-3.5">Date</th>
+                        <th className="p-3.5">Name</th>
+                        <th className="p-3.5">Email</th>
+                        <th className="p-3.5">Phone</th>
+                        <th className="p-3.5">Jewellery Category</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-subtle)]">
+                      {patronRegistrations
+                        .filter((r) => leadCategoryFilter === 'all' || r.jewelleryCategory === leadCategoryFilter)
+                        .map((lead, idx) => (
+                          <tr key={lead.id || idx} className="hover:bg-[var(--bg-secondary)]/50 transition-colors">
+                            <td className="p-3.5 font-mono text-[10px] text-[var(--text-muted)] whitespace-nowrap">
+                              {new Date(lead.timestamp).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </td>
+                            <td className="p-3.5 text-xs font-bold text-[var(--text-primary)]">{lead.fullName}</td>
+                            <td className="p-3.5 text-xs font-mono text-[var(--text-secondary)]">{lead.email}</td>
+                            <td className="p-3.5 text-xs font-mono text-[var(--text-primary)]">{lead.phone}</td>
+                            <td className="p-3.5">
+                              <span className="inline-block px-2.5 py-0.5 rounded text-[10.5px] font-mono font-bold bg-[#b99762]/10 dark:bg-[#e6ca97]/15 text-[#b99762] dark:text-[#e6ca97] border border-[#b99762]/30">
+                                {lead.jewelleryCategory}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ========================================== */}
@@ -10997,13 +11108,13 @@ function BrandPolicyModal() {
                   </div>
                   <div className="flex items-center gap-3">
                     <a
-                      href="https://www.instagram.com/asilverchapter/"
+                      href="https://www.instagram.com/a_silver_chapter/"
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-2 px-4 py-2 border border-[var(--border-strong)] hover:border-[#14171a] dark:hover:border-[#e6ca97] text-xs font-sans font-bold uppercase tracking-wider text-[var(--text-primary)] transition-colors"
                     >
                       <InstagramIcon className="w-4 h-4" />
-                      <span>@asilverchapter</span>
+                      <span>@a_silver_chapter</span>
                     </a>
                     <a
                       href="https://wa.me/918796841184"
@@ -11245,13 +11356,13 @@ function Footer() {
 
             <div className="pt-1">
               <a
-                href="https://www.instagram.com/asilverchapter/"
+                href="https://www.instagram.com/a_silver_chapter/"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs font-sans text-[#E6CA97] hover:underline"
               >
                 <InstagramIcon className="w-3.5 h-3.5" />
-                <span>@asilverchapter</span>
+                <span>@a_silver_chapter</span>
               </a>
             </div>
 
@@ -11388,7 +11499,6 @@ function PatronAuthModal() {
     pulse.otpRequested(clean, 'firebase');
     const res = generateOtp(clean);
     setGeneratedOtp(res.otp);
-    setOtp(res.otp); // Pre-fill generated OTP for instant local testing
     setOtpSent(true);
     setResendTimer(60);
     setError('');
@@ -11557,17 +11667,6 @@ function PatronAuthModal() {
                 <label className="block uppercase tracking-wider text-[10px] text-[var(--text-muted)] font-bold">
                   6-Digit OTP Code
                 </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const code = generatedOtp || '123456';
-                    setOtp(code);
-                    setError('');
-                  }}
-                  className="text-[10px] font-mono text-[#b99762] dark:text-[#e6ca97] hover:underline font-bold"
-                >
-                  Autofill Code ({generatedOtp || '123456'})
-                </button>
               </div>
               <input
                 type="text"
@@ -11582,9 +11681,8 @@ function PatronAuthModal() {
               />
               <div className="flex items-center justify-between text-[10px]">
                 <span className="text-emerald-700 dark:text-emerald-300">
-                  ✦ Dev / Test Code: <strong>{generatedOtp || '123456'}</strong>
+                  ✦ Verification code is valid for 10 minutes.
                 </span>
-                <span className="text-[var(--text-muted)]">Valid 10 mins</span>
               </div>
             </div>
           )}
@@ -11679,84 +11777,14 @@ function PatronAuthModal() {
 }
 
 // ==========================================
-// 14. EXIT-INTENT PATRON FEEDBACK MODAL
+// 14. PATRON REVIEW & EXIT FEEDBACK WIDGET
 // ==========================================
 function ExitIntentFeedbackModal() {
-  const { cart, cartTotal, showToast } = useContext(AppContext);
+  const { cart, cartTotal, showToast, currentView } = useContext(AppContext);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState('');
   const [additionalNote, setAdditionalNote] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    // Check if dismissed or submitted in the last 7 days
-    try {
-      const lastShown = localStorage.getItem('silverchapter_exit_survey_last_shown');
-      if (lastShown) {
-        const diffDays = (Date.now() - Number(lastShown)) / (1000 * 60 * 60 * 24);
-        if (diffDays < 7) return;
-      }
-    } catch {}
-
-    let triggered = false;
-
-    const triggerModal = (source = 'exit_intent') => {
-      if (triggered) return;
-      triggered = true;
-      setIsOpen(true);
-      try {
-        localStorage.setItem('silverchapter_exit_survey_last_shown', Date.now().toString());
-      } catch {}
-    };
-
-    // 1. Inactivity trigger: exactly 1 minute (60,000 ms) without user interaction
-    let inactivityTimer = setTimeout(() => {
-      triggerModal('inactivity_1min');
-    }, 60000);
-
-    const resetInactivityTimer = () => {
-      if (triggered) return;
-      clearTimeout(inactivityTimer);
-      inactivityTimer = setTimeout(() => {
-        triggerModal('inactivity_1min');
-      }, 60000);
-    };
-
-    const activityEvents = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'];
-    activityEvents.forEach((evt) => {
-      window.addEventListener(evt, resetInactivityTimer, { passive: true });
-    });
-
-    // 2. Trigger ONLY when user is closing the tab or window (cursor moving out through the top edge at <= 0px)
-    const handleMouseLeave = (e) => {
-      // Must be exiting top of screen (clientY <= 0) with no related element inside document
-      if (e.clientY <= 0 && (!e.relatedTarget || e.relatedTarget.nodeName === 'HTML') && !triggered) {
-        triggerModal('tab_close_intent');
-      }
-    };
-
-    // 3. Tab visibility change (closing tab, switching window away)
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden' && !triggered) {
-        // Tab was hidden / closed
-        triggerModal('tab_hidden');
-      }
-    };
-
-    document.addEventListener('mouseleave', handleMouseLeave);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      clearTimeout(inactivityTimer);
-      activityEvents.forEach((evt) => {
-        window.removeEventListener(evt, resetInactivityTimer);
-      });
-      document.removeEventListener('mouseleave', handleMouseLeave);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, []);
 
   const reasons = [
     { id: 'browsing', label: 'Just browsing for inspiration' },
@@ -11766,30 +11794,35 @@ function ExitIntentFeedbackModal() {
     { id: 'need_more_details', label: 'Need more craftsmanship / sizing details' },
   ];
 
+  const handleOpen = () => {
+    setIsSubmitted(false);
+    setSelectedReason('');
+    setAdditionalNote('');
+    setIsOpen(true);
+  };
+
   const handleSubmit = (e) => {
     e?.preventDefault();
     if (!selectedReason) return;
 
-    // Save to local feedback store for admin dashboard review
-    try {
-      const stored = localStorage.getItem('silverchapter_patron_feedbacks');
-      const list = stored ? JSON.parse(stored) : [];
-      const newEntry = {
-        id: `fb_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        reason: selectedReason,
-        notes: additionalNote.trim(),
-        cartItemCount: cart.reduce((s, i) => s + i.quantity, 0),
-        cartTotal,
-      };
-      localStorage.setItem('silverchapter_patron_feedbacks', JSON.stringify([newEntry, ...list]));
-    } catch {}
+    const newEntry = {
+      id: `fb_${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      reason: selectedReason,
+      notes: additionalNote.trim(),
+      cartItemCount: cart.reduce((s, i) => s + i.quantity, 0),
+      cartTotal,
+      pageUrl: typeof window !== 'undefined' ? window.location.pathname : '',
+    };
+
+    // Persist to Supabase DB + localStorage fallback
+    persistExitFeedbackToDb(newEntry);
 
     // Dispatch pulse event to PostHog
     pulse.exitFeedbackSubmitted(
       selectedReason,
       additionalNote,
-      cart.reduce((s, i) => s + i.quantity, 0),
+      newEntry.cartItemCount,
       cartTotal
     );
 
@@ -11804,11 +11837,27 @@ function ExitIntentFeedbackModal() {
     setIsOpen(false);
   };
 
-  if (!isOpen) return null;
-
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+    <>
+      {/* Persistent Right-Edge Review & Feedback Trigger Button */}
+      {!isOpen && currentView !== 'admin' && (
+        <button
+          type="button"
+          onClick={handleOpen}
+          aria-label="Submit Review & Feedback"
+          className="fixed right-0 top-1/2 -translate-y-1/2 z-[95] flex items-center gap-2 px-2.5 py-3.5 bg-[#14171a] hover:bg-[#22272e] dark:bg-[#e6ca97] dark:hover:bg-[#d9b87c] text-white dark:text-[#242321] border border-r-0 border-[#b99762]/50 shadow-xl transition-all cursor-pointer rounded-l-md group"
+          style={{ writingMode: 'vertical-rl', textOrientation: 'mixed' }}
+        >
+          <MessageSquare className="w-3.5 h-3.5 rotate-90 text-[#e6ca97] dark:text-[#242321] shrink-0" />
+          <span className="text-[10px] font-sans font-bold uppercase tracking-[0.18em]">
+            Review Submit
+          </span>
+        </button>
+      )}
+
+      {isOpen && (
+        <AnimatePresence>
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -11917,6 +11966,273 @@ function ExitIntentFeedbackModal() {
         </motion.div>
       </div>
     </AnimatePresence>
+      )}
+    </>
+  );
+}
+
+// ==========================================
+// 15. SITE-LOAD PATRON CATALOGUE & OFFERS POPUP
+// ==========================================
+function PatronCataloguePopup() {
+  const { currentView, showToast } = useContext(AppContext);
+  const [isOpen, setIsOpen] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [jewelleryCategory, setJewelleryCategory] = useState('New Arrivals');
+  const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRegistered, setIsRegistered] = useState(false);
+
+  const categoryOptions = [
+    ...STORE_CONFIG.categories.map((c) => c.label),
+    'Bridal & Custom',
+    'All Collections',
+  ];
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (currentView === 'admin') return;
+
+    try {
+      const alreadyRegistered = localStorage.getItem('silverchapter_catalogue_registered');
+      if (alreadyRegistered === '1') return;
+
+      const lastDismissed = localStorage.getItem('silverchapter_catalogue_popup_dismissed');
+      if (lastDismissed) {
+        const diffDays = (Date.now() - Number(lastDismissed)) / (1000 * 60 * 60 * 24);
+        if (diffDays < 7) return;
+      }
+    } catch {}
+
+    const timer = setTimeout(() => {
+      setIsOpen(true);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [currentView]);
+
+  const handleClose = () => {
+    setIsOpen(false);
+    try {
+      localStorage.setItem('silverchapter_catalogue_popup_dismissed', Date.now().toString());
+    } catch {}
+  };
+
+  const handleSubmit = async (e) => {
+    e?.preventDefault();
+    setFormError('');
+
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim().toLowerCase();
+    const cleanPhone = phone.replace(/[^\d]/g, '');
+
+    if (trimmedName.length < 2) {
+      setFormError('Please enter your full name.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    if (cleanPhone.length < 10) {
+      setFormError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if (!jewelleryCategory) {
+      setFormError('Please select a jewellery category.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const entry = {
+      id: `reg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      fullName: trimmedName,
+      email: trimmedEmail,
+      phone: cleanPhone.length === 10 ? `+91${cleanPhone}` : `+${cleanPhone}`,
+      jewelleryCategory,
+      pageUrl: typeof window !== 'undefined' ? window.location.pathname : '',
+      source: 'site_load_popup',
+      timestamp: new Date().toISOString(),
+    };
+
+    try {
+      await persistPatronRegistrationToDb(entry);
+      try {
+        localStorage.setItem('silverchapter_catalogue_registered', '1');
+      } catch {}
+
+      pulse.identify(entry.email, {
+        name: entry.fullName,
+        email: entry.email,
+        phone: entry.phone,
+        preferred_category: entry.jewelleryCategory,
+      });
+      pulse.custom('patron_catalogue_registered', {
+        jewellery_category: entry.jewelleryCategory,
+        source: entry.source,
+      });
+
+      setIsRegistered(true);
+      showToast('✦ Registered! Exclusive offers & our latest catalogue are on the way.');
+      setTimeout(() => {
+        setIsOpen(false);
+      }, 2200);
+    } catch {
+      setFormError('Something went wrong. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (!isOpen || currentView === 'admin') return null;
+
+  return (
+    <AnimatePresence>
+      <div className="fixed inset-0 z-[115] flex items-center justify-center p-4">
+        {/* Backdrop */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={handleClose}
+          className="fixed inset-0 bg-black/65 backdrop-blur-xs transition-opacity"
+        />
+
+        {/* Modal Card */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 16 }}
+          className="relative max-w-md w-full bg-[var(--bg-card)] border border-[var(--border-strong)] p-6 sm:p-8 shadow-2xl z-10 overflow-hidden"
+        >
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close registration popup"
+            className="absolute top-4 right-4 p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+
+          {!isRegistered ? (
+            <div className="space-y-5">
+              <div className="space-y-1.5 text-center sm:text-left">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[9.5px] font-mono uppercase bg-[#14171a]/10 dark:bg-[#e6ca97]/15 text-[#14171a] dark:text-[#e6ca97] border border-[#14171a]/20 dark:border-[#e6ca97]/30 font-bold">
+                  <Sparkles className="w-3 h-3" />
+                  <span>Private Atelier Circle</span>
+                </div>
+                <h3 className="font-serif text-2xl text-[var(--text-primary)] font-normal">
+                  Unlock Our Curated Catalogue &amp; Offers
+                </h3>
+                <p className="text-xs font-sans text-[var(--text-secondary)] leading-relaxed">
+                  Register for private previews, bespoke 925 silver releases, and exclusive patron privileges tailored to your style.
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+                <div>
+                  <label htmlFor="patron-reg-name" className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                    Full Name
+                  </label>
+                  <input
+                    id="patron-reg-name"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Ananya Sharma"
+                    className="w-full px-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="patron-reg-email" className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    id="patron-reg-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full px-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="patron-reg-phone" className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                    Phone Number
+                  </label>
+                  <input
+                    id="patron-reg-phone"
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. 9876543210"
+                    className="w-full px-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762]"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="patron-reg-category" className="block text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] mb-1">
+                    Jewellery Category
+                  </label>
+                  <select
+                    id="patron-reg-category"
+                    value={jewelleryCategory}
+                    onChange={(e) => setJewelleryCategory(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-sans text-[var(--text-primary)] outline-none focus:border-[#b99762] cursor-pointer"
+                  >
+                    {categoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {formError && (
+                  <p className="text-[11px] font-sans text-rose-500 font-medium">{formError}</p>
+                )}
+
+                <div className="flex items-center justify-between gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className="text-xs font-sans text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  >
+                    Maybe later
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="px-6 py-2.5 bg-[#14171a] hover:bg-[#22272e] dark:bg-[#e6ca97] dark:hover:bg-[#d9b87c] text-white dark:text-[#242321] text-xs font-sans font-bold uppercase tracking-wider transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    {isSubmitting ? 'Registering...' : 'Register Now'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            <div className="py-8 text-center space-y-3">
+              <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 flex items-center justify-center mx-auto">
+                <Check className="w-6 h-6" />
+              </div>
+              <h4 className="font-serif text-xl text-[var(--text-primary)]">
+                Welcome to A Silver Chapter
+              </h4>
+              <p className="text-xs font-sans text-[var(--text-secondary)] max-w-sm mx-auto leading-relaxed">
+                You are registered for our <span className="font-semibold text-[var(--text-primary)]">{jewelleryCategory}</span> catalogue and exclusive patron offers.
+              </p>
+            </div>
+          )}
+        </motion.div>
+      </div>
+    </AnimatePresence>
   );
 }
 
@@ -11929,6 +12245,7 @@ function AppContent() {
       <CartDrawer />
       <BrandPolicyModal />
       <PatronAuthModal />
+      <PatronCataloguePopup />
       <ExitIntentFeedbackModal />
       <Toast />
 
